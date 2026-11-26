@@ -13,11 +13,10 @@ concurrency:
   group: pages
   cancel-in-progress: false
 jobs:
-  copy:
+  get:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+    outputs:
+      same: ${{ steps.get.outputs.same }}
     steps:
       - name: Get the main app
         id: get
@@ -36,6 +35,15 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: site
-      - if: steps.get.outputs.same != '1'
-        id: deploy
+  deploy:
+    needs: get
+    if: needs.get.outputs.same != '1'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Give GitHub a moment to register the files
+        run: sleep 15
+      - id: deploy
         uses: actions/deploy-pages@v4
