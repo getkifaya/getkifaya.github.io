@@ -1,0 +1,41 @@
+# Keeps getkifaya.github.io the same as the main app at usamailyas-dot.github.io/my-money.
+# Every 10 minutes it compares the two; when the main app has changed, it publishes the same files here.
+name: Copy from main app
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Get the main app
+        id: get
+        run: |
+          git clone --depth 1 https://github.com/usamailyas-dot/my-money.git site
+          rm -rf site/.git site/.github
+          touch site/.nojekyll
+          curl -sf "https://getkifaya.github.io/sw.js?t=$(date +%s)" -o live-sw.js || true
+          curl -sf "https://getkifaya.github.io/index.html?t=$(date +%s)" -o live-index.html || true
+          if [ "${{ github.event_name }}" = "schedule" ] && cmp -s site/sw.js live-sw.js && cmp -s site/index.html live-index.html; then
+            echo "same=1" >> "$GITHUB_OUTPUT"; echo "Already the same, nothing to do."
+          fi
+      - if: steps.get.outputs.same != '1'
+        uses: actions/configure-pages@v5
+      - if: steps.get.outputs.same != '1'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - if: steps.get.outputs.same != '1'
+        id: deploy
+        uses: actions/deploy-pages@v4
